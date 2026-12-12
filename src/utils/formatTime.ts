@@ -1,3 +1,12 @@
+// The API supplies a wall-clock time at the viewing location. The viewer's
+// timezone and today's DST transition must not shift the reported hour.
+const clock = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "UTC",
+});
+
 // Parses an HH:MM:SS string and returns a localised 12-hour time like "8:30 PM".
 // Throws on malformed input so callers don't silently render "Invalid Date".
 export function formatTime(time: string): string {
@@ -12,11 +21,14 @@ export function formatTime(time: string): string {
     throw new Error(`formatTime: out-of-range time ${JSON.stringify(time)}`);
   }
 
-  const date = new Date();
-  date.setHours(hours, minutes, seconds, 0);
-  return date.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
+  return clock.format(Date.UTC(2000, 0, 1, hours, minutes, seconds));
+}
+
+export function sunsetLabel(time: string | null | undefined): string {
+  if (!time) return "Unavailable";
+  try {
+    return formatTime(time);
+  } catch {
+    return "Unavailable";
+  }
 }

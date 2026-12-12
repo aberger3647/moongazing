@@ -83,7 +83,8 @@ export const Home = ({ location, setLocation, setCloudcover }: HomeProps) => {
       if (!rawLocation.trim()) return;
       setLoading(true);
       try {
-        const fetchedConditions = await getConditions({ location: rawLocation });
+        // Conditions converts the service's kilometre readings to miles for display.
+        const fetchedConditions = await getConditions({ location: rawLocation, unitGroup: "metric" });
         if (fetchedConditions && fetchedConditions.resolvedAddress) {
           const resolved = displayName
             ? {

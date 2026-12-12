@@ -14,6 +14,17 @@ const expected = (h: number, m: number) => {
 };
 
 describe("formatTime", () => {
+  it("preserves wall clock readings across every minute, including DST gaps", () => {
+    const wallTime = new Intl.DateTimeFormat(undefined, {
+      hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC",
+    });
+    for (let minute = 0; minute < 1440; minute++) {
+      const h = Math.floor(minute / 60);
+      const mm = String(minute % 60).padStart(2, "0");
+      expect(formatTime(`${h}:${mm}`)).toBe(wallTime.format(minute * 60_000));
+    }
+  });
+
   it("formats a typical sunset time", () => {
     expect(formatTime("20:30:00")).toBe(expected(20, 30));
   });

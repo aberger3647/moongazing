@@ -41,6 +41,7 @@ describe("App background reacts to location changes", () => {
     await userEvent.type(input, "Seattle");
     await userEvent.click(submit);
     await waitFor(() => expect(cloudNodes(container)).toBe(7));
+    expect(mockedGetConditions).toHaveBeenCalledWith({ location: "Seattle", unitGroup: "metric" });
 
     // Change location: light cloud cover -> round(10/100 * 8) = 1 puff.
     mockedGetConditions.mockResolvedValueOnce(conditionsFor("Phoenix, AZ", 10));

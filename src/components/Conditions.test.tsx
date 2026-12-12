@@ -24,6 +24,37 @@ const forecastDay = (
 });
 
 describe("Conditions", () => {
+  it("keeps the forecast usable when current readings are missing", async () => {
+    const user = userEvent.setup();
+    const data = makeVisualCrossing({
+      currentConditions: { sunset: "", visibility: NaN, cloudcover: 0, precipprob: -1 },
+    });
+    render(<Conditions data={data} />);
+    expect(screen.getAllByText("Unavailable")).toHaveLength(3);
+    expect(screen.getByText("0%")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "7-day forecast" }));
+    expect(screen.getByRole("status")).toHaveTextContent("June 10, 2026");
+  });
+
+  it("compares skies, switches goals and recovers when the new location has no forecast", async () => {
+    const user = userEvent.setup();
+    const data = makeVisualCrossing({ days: [
+      forecastDay("2026-06-10", "Clear", 0.5, 8, 10, 16, "20:00:00"),
+      forecastDay("2026-06-11", "Clear", 0.3, 2, 0, 14, "20:01:00"),
+      forecastDay("2026-06-12", "Clear", 0.4, 2, 20, 14, "20:02:00"),
+    ] });
+    const { rerender } = render(<Conditions data={data} />);
+    await user.click(screen.getByRole("button", { name: "7-day forecast" }));
+    expect(screen.getByRole("status")).toHaveTextContent("June 11, 2026");
+    await user.click(screen.getByRole("button", { name: "Near full moon" }));
+    expect(screen.getByRole("status")).toHaveTextContent("June 10, 2026");
+    await user.click(screen.getByRole("button", { name: "Near new moon" }));
+    expect(screen.getByRole("status")).toHaveTextContent("No clear night near a new moon");
+    rerender(<Conditions data={makeVisualCrossing({ days: [] })} />);
+    expect(screen.getByText(/weekly forecast is unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("renders the description and every metric with its value", () => {
     const data = makeVisualCrossing({
       description: "Clear with a chance of bats.",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { VisualCrossingDay } from "../types/visualcrossing";
-import { buildSevenDayForecast } from "./index";
+import { buildSevenDayForecast } from "./buildSevenDayForecast";
 
 const day = (
   datetime: string,
@@ -18,6 +18,50 @@ const day = (
 });
 
 describe("buildSevenDayForecast", () => {
+  it("treats a missing weekly payload as unavailable", () => {
+    for (const days of [null, undefined, {}]) {
+      const result = buildSevenDayForecast(days as unknown as VisualCrossingDay[]);
+      expect(result).toEqual({ days: [], opportunities: [] });
+    }
+  });
+
+  it("chooses the clearer night for equal offsets on either side of the lunar cycle", () => {
+    for (const target of [0, 50]) {
+      for (let offset = 0; offset <= 5; offset++) {
+        for (const firstIsClearer of [true, false]) {
+          const before = ((target - offset + 100) % 100) / 100;
+          const after = (target + offset) / 100;
+          const result = buildSevenDayForecast([
+            { ...day("2026-06-10", before), cloudcover: firstIsClearer ? 1 : 21 },
+            { ...day("2026-06-11", after), cloudcover: firstIsClearer ? 21 : 1 },
+          ]);
+          expect(result.opportunities[0].day.cloudCover).toBe(1);
+        }
+      }
+    }
+  });
+
+  it("agrees with integer hundredths for every reported phase, including both endpoints", () => {
+    for (let p = 0; p <= 100; p++) {
+      const result = buildSevenDayForecast([day("2026-06-10", p / 100)]);
+      const expected = p <= 5 || p >= 95 ? ["new"] : p >= 45 && p <= 55 ? ["full"] : [];
+      expect(result.opportunities.map((pick) => pick.kind)).toEqual(expected);
+    }
+  });
+
+  it("keeps valid nights and never treats bad phase or date data as clear opportunities", () => {
+    const result = buildSevenDayForecast([
+      day("2026-02-30", 0.5),
+      day("2026-03-01", NaN),
+      day("2026-03-02", 0, "Not Clear"),
+      { ...day("2026-03-03", 0.5, "clear"), sunset: "" },
+      day("2026-03-03", 0),
+    ]);
+    expect(result.days).toHaveLength(2);
+    expect(result.days[1].sunset).toBe("Unavailable");
+    expect(result.opportunities.map((o) => o.kind)).toEqual(["full"]);
+  });
+
   it("returns independent clear full and new moon opportunities", () => {
     const result = buildSevenDayForecast([
       day("2026-06-10", 0.5),
