@@ -18,6 +18,19 @@ const day = (
 });
 
 describe("buildSevenDayForecast", () => {
+  it("keeps valid nights and never treats bad phase or date data as clear opportunities", () => {
+    const result = buildSevenDayForecast([
+      day("2026-02-30", 0.5),
+      day("2026-03-01", NaN),
+      day("2026-03-02", 0, "Not Clear"),
+      { ...day("2026-03-03", 0.5, "clear"), sunset: "" },
+      day("2026-03-03", 0),
+    ]);
+    expect(result.days).toHaveLength(2);
+    expect(result.days[1].sunset).toBe("Unavailable");
+    expect(result.opportunities.map((o) => o.kind)).toEqual(["full"]);
+  });
+
   it("returns independent clear full and new moon opportunities", () => {
     const result = buildSevenDayForecast([
       day("2026-06-10", 0.5),

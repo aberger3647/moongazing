@@ -1,7 +1,7 @@
 import type { VisualCrossing } from "../types/";
 import { useState } from "react";
 import { buildSevenDayForecast, formatTime, toMiles } from "../utils";
-import type { MoonOpportunity } from "../utils/buildSevenDayForecast";
+import { bestViewingNight, type MoonOpportunity } from "../utils/buildSevenDayForecast";
 
 interface ConditionsProps {
   data: VisualCrossing;
@@ -9,12 +9,16 @@ interface ConditionsProps {
 
 export const Conditions = ({ data }: ConditionsProps) => {
   const [view, setView] = useState<"current" | "forecast">("current");
+  const [goal, setGoal] = useState<"sky" | MoonOpportunity["kind"]>("sky");
   const cc = data.currentConditions;
   const sunset = formatTime(cc.sunset);
   const visibility = toMiles(cc.visibility, "km");
   const forecast = buildSevenDayForecast(data.days);
+  const pick = bestViewingNight(forecast, goal);
   const opportunityStatement =
-    forecast.opportunities.length === 0
+    forecast.days.length === 0
+      ? "The weekly forecast is unavailable. Check back later."
+      : forecast.opportunities.length === 0
       ? "No clear full or new moon night is forecast in the next 7 days."
       : forecast.opportunities
           .map((opportunity: MoonOpportunity) =>
@@ -73,12 +77,44 @@ export const Conditions = ({ data }: ConditionsProps) => {
           </div>
         </dl>
       ) : (
+        <>
+          {forecast.days.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-[var(--hairline)] p-4">
+              <h3 className="font-semibold text-ink">Pick a night</h3>
+              <div role="group" aria-label="Viewing goal" className="mt-3 flex flex-wrap gap-2">
+                {(["sky", "full", "new"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={goal === value}
+                    className={`btn px-4 py-2 text-sm ${goal === value ? "btn-primary" : "btn-ghost"}`}
+                    onClick={() => setGoal(value)}
+                  >
+                    {value === "sky" ? "Clearest sky" : value === "full" ? "Near full moon" : "Near new moon"}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-ink-soft" role="status">
+                {pick
+                  ? `${pick.date} · ${pick.phase} · ${pick.cloudCover}% cloud cover · Sunset: ${pick.sunset}`
+                  : goal === "sky"
+                    ? "No clear nights in this forecast."
+                    : `No clear night near a ${goal} moon. Try Clearest sky.`}
+              </p>
+              <p className="mt-2 text-sm text-ink-soft">
+                {goal === "sky"
+                  ? "Clear nights with the least cloud cover come first, then lower rain chances and better visibility."
+                  : "Among clear nights, the closest phase within 5% of a lunar cycle wins."}
+                {" "}Daily forecasts, not hour-by-hour viewing conditions.
+              </p>
+            </div>
+          )}
         <ol className="mt-6 divide-y divide-[var(--hairline)]" aria-label="7-day forecast">
           {forecast.days.map((day) => (
             <li key={day.date} className="py-3 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h3 className="font-semibold text-ink">{day.date}</h3>
-                <p className="text-sm text-ink-soft">{day.condition}</p>
+                <p className="text-sm text-ink-soft">{day.condition} · {day.phase}</p>
               </div>
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4 sm:gap-y-3">
                 <div className="flex items-baseline justify-between gap-2 sm:block">
@@ -105,6 +141,7 @@ export const Conditions = ({ data }: ConditionsProps) => {
             </li>
           ))}
         </ol>
+        </>
       )}
     </section>
   );
